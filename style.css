@@ -1,0 +1,219 @@
+/* yang — vision & plan.
+   Layout after the aircord renewal demo 01 (C direction): one horizontal track pinned from the first screen,
+   the vertical scroll moves it sideways, the intro is its first page, the ruler at the bottom (with the moving A)
+   marks the place. One full page per topic: number + title at the top, the text at the bottom. */
+
+@font-face { font-family: "Aircord"; src: url("fonts/Aircord-Regular.otf") format("opentype"); font-display: block; }
+/* the same face for Latin inside Korean / Japanese text, scaled up to sit with the CJK glyphs */
+@font-face { font-family: "Aircord Text"; src: url("fonts/Aircord-Regular.otf") format("opentype"); font-display: block; size-adjust: 114%; }
+
+:root {
+  --bg: #050505;
+  --fg: #fff;
+  --muted: #999;
+  --rule: rgba(255, 255, 255, .2);
+  --rule-hi: rgba(255, 255, 255, .6);
+  --ac: "Aircord", "Noto Sans KR", sans-serif;
+  --sans: "Aircord Text", "Noto Sans KR", system-ui, sans-serif;
+  --pad: clamp(16px, 2.8vw, 40px);
+  --nav: 52px;
+  --top: calc(var(--nav) + env(safe-area-inset-top, 0px));
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --ruler: calc(52px + var(--safe-b));
+  --ease: cubic-bezier(.2, .7, 0, 1);
+  --k: 1;                                            /* type scale, set per page by main.js when a page would spill */
+  --vh: 1vh;
+  --sub: clamp(20px, 1.8vw, 30px);
+  --prose: 9.6px;
+  --kw: 10.8px;                                         /* keywords of the roadmap / common direction */
+  --bw: 78vw;                                        /* width of one text block on plan pages */
+}
+@supports (height: 100svh) { :root { --vh: 1svh; } }
+@media (min-width: 720px) { :root { --bw: clamp(260px, 21vw, 360px); } }
+@media (min-width: 900px) { :root { --nav: 60px; } }
+html[data-lang="ja"] { --ac: "Aircord", "Noto Sans JP", sans-serif; --sans: "Aircord Text", "Noto Sans JP", system-ui, sans-serif; }
+
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--fg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); font: 400 15px/1.7 var(--sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+html[data-lang="ko"] body { word-break: keep-all; overflow-wrap: break-word; }
+html[data-lang="ja"] body { line-height: 1.85; line-break: strict; }
+html[data-lang="ko"] .l-ja, html[data-lang="ja"] .l-ko { display: none !important; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg { display: block; }
+:focus-visible { outline: 1px solid var(--fg); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: fixed; left: 8px; top: -60px; z-index: 100; background: var(--fg); color: #000; padding: 8px 12px; }
+.skip:focus { top: 8px; }
+
+
+/* ------------------------------------------------ nav (as the reference) */
+.nav {
+  position: fixed; inset: 0 0 auto 0; z-index: 40; height: var(--top);
+  padding: env(safe-area-inset-top, 0px) var(--pad) 0;
+  display: flex; align-items: center; gap: clamp(14px, 2.4vw, 32px);
+  background: rgba(5, 5, 5, .88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--rule);
+}
+.logo { margin-right: auto; display: flex; align-items: center; height: 44px; color: var(--fg); }
+.logo svg { width: 66px; height: 15px; fill: currentColor; }
+.links { display: flex; gap: clamp(14px, 2.4vw, 32px); }
+.links a { position: relative; display: flex; align-items: center; height: 44px; font-size: 14px; color: var(--muted); text-decoration: none; transition: color .2s; }
+.links a:hover, .links a.on { color: var(--fg); }
+.links a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 10px; height: 1px; background: var(--fg); }
+.lang { display: flex; align-items: center; gap: 10px; padding-left: clamp(14px, 2vw, 28px); border-left: 1px solid var(--rule); height: 18px; }
+.lang button { display: flex; align-items: center; height: 44px; font: 400 13px var(--ac); color: var(--muted); transition: color .2s; }
+.lang button:hover, .lang button[aria-pressed="true"] { color: var(--fg); }
+@media (min-width: 900px) { .logo svg { width: 80px; height: 18px; } }
+
+
+/* ------------------------------------------------ stage + track */
+.flow { position: relative; height: 100vh; height: 100svh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.track {
+  position: absolute; inset: var(--top) 0 var(--ruler) 0; display: flex;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; outline: none;
+}
+.track::-webkit-scrollbar { display: none; }
+
+/* one page per topic: at least a full screen wide; pages grow sideways with their text.
+   overflow: clip (not hidden) so the page is no scroll container and the title can stick to the track */
+.pg { --num: clamp(48px, calc(16 * var(--vh) * var(--k)), 220px); flex: none; position: relative; min-width: 100vw; width: max-content; height: 100%; overflow: clip; display: flex; flex-direction: column; padding: 18px var(--pad) calc(28px * var(--k)); border-left: 1px solid var(--rule); }
+.pg.squeeze { overflow-y: auto; scrollbar-width: none; }
+@media (min-width: 720px) { .pg-half { min-width: 50vw; } }
+
+/* intro */
+.pg-intro { border-left: 0; }
+.kicker { flex: none; margin: 0; font: 400 12px/1.4 var(--ac); color: var(--muted); }
+.wm { margin: auto 0 0 -.02em; font: 400 32vw/.9 var(--ac); }
+@media (min-width: 720px) { .wm { font-size: min(19vw, calc(34 * var(--vh))); } }
+
+/* top: number + title. As the reference's year numbers, it stays at the left edge while its page passes
+   and leaves with the page's end, as the next title comes in */
+.head { flex: none; position: sticky; left: var(--pad); z-index: 2; align-self: flex-start; margin: 0; font-weight: inherit; }
+.head > span { display: block; }
+.num { margin: 0; font: 400 var(--num)/1 var(--ac); }
+.sub { margin: calc(12px * var(--k)) 0 0; font: 500 calc(var(--sub) * var(--k))/1.4 var(--sans); }
+.pg-part .num { font-family: var(--sans); font-weight: 500; }
+
+/* middle */
+.mid { flex: 1 1 0; min-height: calc(90px * var(--k)); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: calc(16px * var(--k)); padding-top: calc(24px * var(--k)); }
+.mid-t { margin: 0; font: 400 calc(clamp(36px, 4.4vw, 76px) * var(--k))/1 var(--ac); }
+.has-media .mid-t { font-size: calc(clamp(18px, 2.13vw, 37px) * var(--k)); line-height: 1.2; }
+.mid-s { margin: 0; font-size: calc(15px * var(--k)); line-height: 1.5; color: var(--muted); }
+.mid-s .nt-l { margin-right: .8em; }
+.mid-s .nt-t { color: var(--fg); }
+.mid-s a { color: var(--fg); text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--ease); }
+.mid-s a:hover, .mid-s a:focus-visible { background-size: 100% 1px; }
+.logos { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--num) * .14); }
+.logos svg { width: calc(var(--num) * .27); height: calc(var(--num) * .27); fill: var(--fg); }
+.seq { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .45em; font: 400 calc(clamp(18px, 2.13vw, 37px) * var(--k))/1.2 var(--ac); }
+.seq .sep { color: var(--muted); }
+.media { flex: 0 1 auto; min-height: 0; height: calc(26 * var(--vh)); max-height: 100%; display: flex; }
+.mid-t ~ .media { height: calc(20 * var(--vh)); }
+.media img { display: block; height: 100%; width: auto; max-width: calc(100vw - var(--pad) * 2); object-fit: contain; transition: opacity .3s; }
+a.media:hover img, button.media:hover img { opacity: .82; }
+button.media { padding: 0; cursor: zoom-in; }
+/* phones: no room between title and text, so a picture sits in a column right of the text, below the title */
+@media (max-width: 719px) {
+  .pg.has-media { display: grid; grid-template-columns: calc(100vw - var(--pad) * 2) auto; grid-template-rows: auto minmax(0, 1fr) auto; column-gap: calc(var(--pad) * 2); }
+  .pg.has-media .head { grid-column: 1; grid-row: 1; }
+  .pg.has-media .body { grid-column: 1; grid-row: 3; }
+  .pg.has-media .mid { grid-column: 2; grid-row: 2 / 4; min-height: 0; justify-content: flex-end; }
+  .pg.has-media .media { max-height: none; }
+  .pg.has-media .media img { max-width: 86vw; }
+}
+
+/* bottom: the text as written */
+.body { margin-top: auto; padding-top: calc(28px * var(--k)); display: flex; align-items: flex-start; gap: clamp(28px, 3.2vw, 56px); }
+.mid + .body { margin-top: 0; }
+.blk { flex: none; width: var(--bw); font-size: calc(var(--prose) * var(--k)); line-height: 1.8; }
+.blk p, .blk ul { margin: 0; }
+.blk p + p { margin-top: .8em; }
+.blk h4 { margin: 0 0 .5em; font-size: 1em; font-weight: 700; line-height: 1.5; }
+.blk ul { list-style: none; padding: 0; }
+.blk li + li { margin-top: .6em; }
+.blk strong { font-weight: 700; }
+.pg-prose .blk { width: min(calc(100vw - var(--pad) * 2), 34em); font-size: calc(var(--prose) * var(--k)); line-height: 1.85; }
+html[data-lang="ja"] .blk { line-height: 1.9; }
+html[data-lang="ja"] .pg-prose .blk { width: min(calc(100vw - var(--pad) * 2), 33em); font-size: calc(var(--prose) * .96 * var(--k)); line-height: 1.95; }
+@media (min-width: 720px) { .pg-half .blk { width: min(calc(50vw - var(--pad) * 2), 34em); } }
+
+/* plan pages: the written text on the left, the roadmap continues to the right (the title stays across both) */
+.pg-plan { display: grid; grid-template-columns: max-content max-content; grid-template-rows: auto minmax(0, 1fr) auto; column-gap: clamp(80px, 8vw, 160px); }
+.pg-plan .head { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
+.pg-plan .mid { grid-column: 1; grid-row: 2; }
+.pg-plan .body { grid-column: 1; grid-row: 3; margin-top: 0; }
+.pg-plan .tl { grid-column: 2; grid-row: 2; align-self: center; }
+.pg-plan .why { grid-column: 2; grid-row: 3; align-self: end; }
+
+.kw { list-style: none; margin: 0; padding: 0; font-size: calc(var(--kw) * var(--k)); line-height: 1.75; }
+.kw li { white-space: nowrap; }
+
+/* one line: now → 1 → 3 → 5 years, spaced to scale */
+.tl { --u: clamp(150px, 15vw, 280px); --tly: calc(30px * var(--k)); position: relative; display: flex; align-items: flex-start; padding-top: calc(16px * var(--k)); }
+.tl::before { content: ""; position: absolute; left: 0; top: calc(16px * var(--k) + var(--tly) + 10px + 4px); width: calc(var(--u) * var(--last)); height: 1px; background: var(--rule-hi); }
+.tl-n { flex: none; width: calc(var(--u) * var(--span)); }
+.tl-n:last-child { width: auto; }
+.tl-y { height: var(--tly); margin: 0 0 10px; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.tl-y .n { font: 400 var(--tly)/1 var(--ac); }
+.tl-y .u { font-size: calc(12px * var(--k)); font-weight: 500; }
+.tl-y .yr { margin-left: 6px; font: 400 calc(10px * var(--k))/1 var(--ac); color: var(--muted); }
+.tl-0 .tl-y .yr { margin-left: 0; }
+.dot { position: relative; z-index: 1; display: block; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: var(--fg); }
+.tl-0 .dot { background: var(--bg); box-shadow: inset 0 0 0 1px var(--fg); }
+.tl-n .kw { margin-top: calc(14px * var(--k)); padding-right: 24px; }
+
+/* claims / evidence, at the height of the written text */
+.why { display: flex; gap: clamp(40px, 5vw, 96px); }
+.rl { margin: 0 0 4px; font-size: calc(var(--kw) * var(--k)); line-height: 1.5; color: var(--muted); }
+
+/* the common direction on the "파트 2" page */
+.common { margin: auto 0 0; display: grid; grid-template-columns: max-content max-content; gap: 6px 32px; font-size: calc(var(--kw) * var(--k)); line-height: 1.75; }
+.common div { display: contents; }
+.common dt { color: var(--muted); }
+.common dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 1.6em; }
+
+/* image, enlarged */
+html.locked, html.locked body { overflow: hidden; }
+.lb { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: calc(var(--top) + 12px) var(--pad) calc(var(--safe-b) + 24px); background: rgba(5, 5, 5, .94); opacity: 0; transition: opacity .3s; cursor: zoom-out; }
+.lb.on { opacity: 1; }
+.lb[hidden] { display: none; }
+.lb img { width: 100%; height: 100%; object-fit: contain; }
+.lb-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(var(--pad) - 10px); width: 44px; height: 44px; font: 300 30px/1 var(--sans); color: var(--fg); }
+
+
+/* ------------------------------------------------ hint + ruler (as the reference) */
+.hint { position: absolute; top: calc(var(--top) + 22px); right: var(--pad); margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); transition: opacity .4s; pointer-events: none; }
+.hint.gone { opacity: 0; }
+.h-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) { .h-mouse { display: inline; } .h-touch { display: none; } }
+
+/* not there on the intro: it comes up with the sideways scroll (--tk from main.js, 0 → 1) */
+.ruler {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--ruler); display: flex; align-items: stretch;
+  padding: 0 var(--pad) var(--safe-b); border-top: 1px solid var(--rule); background: var(--bg);
+  opacity: var(--tk, 1); transform: translate3d(0, calc((1 - var(--tk, 1)) * 100%), 0);
+}
+.intro-on .ruler { pointer-events: none; }
+.ticks { position: relative; flex: 1; display: flex; }
+.tick { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; font: 400 11px/1.3 var(--ac); color: var(--muted); white-space: nowrap; transition: color .2s; }
+.tick::before { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 7px; background: var(--rule-hi); }
+.tick.grp { font-family: var(--sans); }
+.tick:hover, .tick.on { color: var(--fg); }
+.scrub { position: absolute; top: 10px; left: 0; width: 20px; height: 16px; fill: var(--fg); transform: translateX(-50%); transition: left .45s var(--ease), opacity .3s; pointer-events: none; opacity: 0; }
+.scrub.on { opacity: 1; }
+@media (max-width: 380px) { .tick { font-size: 10px; } }
+
+
+/* ------------------------------------------------ short landscape screens */
+@media (max-height: 560px) and (orientation: landscape) {
+  :root { --bw: min(78vw, 360px); }
+  .pg { --num: clamp(32px, calc(12 * var(--vh) * var(--k)), 90px); padding-top: 12px; }
+  .wm { font-size: calc(24 * var(--vh)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
+}
